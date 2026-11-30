@@ -59,9 +59,28 @@ v0.3.0 改成按轮切，摘掉的集合只增不减，前缀只在换轮时断�
 
 > 按这份说明装。
 
-它会自己备份配置、加三行、让你重启。
+它会自己备份配置、加一段 insert、让你重启。
 
-手动装也行，在 `~/.dsh/profiles/web/cordis.patch.yml` 末尾加：
+仓库也自带安装脚本，适合桌面版/网页版直接装到本地仓库：
+
+```powershell
+node install.js --profile desktop   # 桌面端 profile
+node install.js --profile web       # dsh web
+node install.js --profile headless  # 无界面
+```
+
+不带 `--profile` 时，只有一个 profile 会自动选；多个会列出来让你指定。脚本只追加 `id: gewu`，写前备份，已有就不重复加。  
+`--dry-run` 只打印要写的内容；`--keep-turns 3` 可改保留轮数。
+
+手动装也行，在 **DSH 实际启动的那个 profile** 的 `cordis.patch.yml` 末尾加。常见位置：
+
+```text
+~/.dsh/profiles/web/cordis.patch.yml       # dsh web；有的桌面端内部也用它
+~/.dsh/profiles/desktop/cordis.patch.yml   # 桌面端若使用 desktop profile
+~/.dsh/profiles/headless/cordis.patch.yml  # 无界面模式
+```
+
+不要只按“桌面版”三个字猜路径：先确认桌面端实际启动的是哪个 profile，再装。插件本身只依赖 `agent/pre-step` 和 session surface，不依赖 web 界面；但 desktop profile 是否加载同一套事件，取决于该 DSH 版本的桌面启动方式。
 
 ```yaml
 - insert:

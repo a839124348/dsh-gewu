@@ -391,5 +391,28 @@ ok('兼容: 老配置写了 keepLast 不报错，按 keepTurns 处理', () => {
   assert.equal(hasR(assistants[3]), true)
 })
 
+// 文档一致性：安装说明最容易落后于代码，至少守住版本 / 配置键 / profile 三处。
+const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+const installDoc = fs.readFileSync(new URL('./INSTALL-FOR-AI.md', import.meta.url), 'utf8')
+const readmeDoc = fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8')
+ok('INSTALL 版本跟随 package.json', () => {
+  assert.match(installDoc, new RegExp('gewu v' + pkg.version.replace(/\./g, '\\.')))
+})
+ok('INSTALL 用 keepTurns，不再教 keepLast: 3', () => {
+  assert.match(installDoc, /keepTurns:\s*1/)
+  assert.doesNotMatch(installDoc, /keepLast\s*:\s*3/)
+})
+ok('INSTALL 列出 desktop profile', () => {
+  assert.match(installDoc, /profiles\\desktop\\cordis\.patch\.yml/)
+})
+ok('README 列出 desktop profile', () => {
+  assert.match(readmeDoc, /profiles\/desktop\/cordis\.patch\.yml/)
+})
+ok('install.js 默认写 keepTurns', () => {
+  const installScript = fs.readFileSync(new URL('./install.js', import.meta.url), 'utf8')
+  assert.match(installScript, /keepTurns/)
+  assert.equal(pkg.scripts.setup, 'node install.js')
+})
+
 console.log('\n' + pass + '/' + (pass + fail) + ' PASS' + (fail ? '，' + fail + ' FAIL' : ''))
 process.exit(fail ? 1 : 0)

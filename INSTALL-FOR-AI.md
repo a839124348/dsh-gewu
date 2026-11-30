@@ -1,7 +1,8 @@
 # INSTALL-FOR-AI.md — 给 DSH 模型的安装说明书
 
-> **适用版本：gewu v0.2.1，DSH 0.2.x（实测 0.2.2-rc.1 / 0.2.1-rc.3）。**
+> **适用版本：gewu v0.3.0，DSH 0.2.x（实测 0.2.2-rc.1 / 0.2.1-rc.3）。**
 > v0.1.0 的安装步骤一样，但旧版在 DSH 0.1.3+ 上无效 —— 如果发现装的是旧版，直接覆盖升级，不用重装。
+> **v0.3.0 的配置键是 `keepTurns`（按「轮」），不是 v0.2.x 的 `keepLast`（按「条」）。**
 > **DSH 0.2.0 及更早没有实测过。** 装之前先备份 profile；装完起不来，先删掉 insert 再重启。
 >
 > **读者：DSH 里的模型，不是用户。**
@@ -32,14 +33,19 @@ dsh --version
 - DSH **0.2.x**（实测 0.2.2-rc.1）
 - 能找到 profile 配置文件
 
-按顺序找，**用第一个存在的**：
+profile 配置文件可能在以下位置，**以 DSH 当前实际启动的那个 profile 为准，不要按“桌面版”三个字猜**：
 
 ```
 %USERPROFILE%\.dsh\profiles\web\cordis.patch.yml       ← 一般 `dsh web` 用这个
+%USERPROFILE%\.dsh\profiles\desktop\cordis.patch.yml   ← 桌面端若用 desktop profile
 %USERPROFILE%\.dsh\profiles\headless\cordis.patch.yml  ← 无界面模式
 ```
 
-两个都存在时，问用户一句："你平时是开网页界面（web），还是命令行（headless）？" 别自己猜。
+- 只有一个存在：用它。
+- 多个存在：问用户一句“你平时是开网页界面（web）、桌面端（desktop），还是命令行（headless）？”别自己猜。
+- 桌面版不一定叫 `desktop`：有的桌面版内部就是 `dsh web`（用 web 档）。先看它实际启动的 profile，再决定装哪个文件。
+- 如果设置了 `DSH_HOME`，路径以 `$env:DSH_HOME\profiles\<profile>\cordis.patch.yml` 为准；上面的 `%USERPROFILE%\.dsh` 只是默认值。
+- 如果用户说的 profile 不存在，不要硬建；回到 DSH 的启动方式确认。
 
 ---
 
@@ -107,13 +113,28 @@ Copy-Item $patch "$patch.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
 
 ### 2.3 追加（原样，注意缩进）
 
+如果仓库里有 `install.js`，优先用它，少手写 YAML：
+
+```powershell
+node install.js --profile <实际profile>
+# 例如：node install.js --profile desktop
+# 或：  node install.js --profile web
+```
+
+它会：检查插件路径、列出/校验 profile、备份 `cordis.patch.yml`、发现已有 `id: gewu` 就停、只追加一段 insert。  
+`--dry-run` 只打印要写的内容；`--keep-turns 3` 改保留轮数。  
+下面的手动 YAML 仅作为脚本不可用时的 fallback。
+
 ```yaml
 - insert:
     - id: gewu
       name: 'D:/你的路径/gewu.js'
       config:
-        keepLast: 3
+        keepTurns: 1
 ```
+
+`keepTurns` 是「保留最近几轮思考」，默认 1；不是 v0.2.x 的「保留最近几条」。  
+要保留更多轮就写 `keepTurns: 3`；不要写 `keepLast`，v0.3.0 会把它当旧字段忽略（日志告警，按 `keepTurns=1` 处理）。
 
 规则：
 
@@ -145,8 +166,8 @@ Get-Content "$env:USERPROFILE\.dsh\gewu\gewu.log" -Tail 20
 应该出现两行：
 
 ```
-[gewu] 启动：keepLast=3
-[gewu] 已挂载 session=session-xxxx keepLast=3
+[gewu] 启动：keepTurns=1
+[gewu] 已挂载 session=session-xxxx keepTurns=1
 ```
 
 只有第一行、没有第二行 → 说明还没走到 pre-step（正常，聊一句就会挂上）。
@@ -159,7 +180,7 @@ Get-Content "$env:USERPROFILE\.dsh\gewu\gewu.log" -Tail 20
 在一个**已经有十几轮的老会话**里正常聊两三轮，`gewu.log` 里应该出现：
 
 ```
-[gewu] 已摘 198 条 / 160955 字（保留最近 3 条）
+[gewu] 已摘 198 条 / 160955 字（保留最近 1 轮）
 ```
 
 数字会在几轮之内涨上来，然后稳定在「当前水位」（不是累计值，重启不会翻倍）。
@@ -178,7 +199,7 @@ Get-Content "$env:USERPROFILE\.dsh\gewu\stats.json"
 
 > 你前面几轮思考里都写了什么？
 
-**装之前**能复述较早的思考；**装之后**应该只剩最近 3 条，更早的说"看不到了"。
+**装之前**能复述较早的思考；**装之后**默认应该只剩最近 1 轮，更早的说"看不到了"。
 
 ---
 
@@ -188,7 +209,7 @@ Get-Content "$env:USERPROFILE\.dsh\gewu\stats.json"
 gewu 安装结果
 - 插件文件：<绝对路径>
 - profile：<绝对路径>
-- keepLast：3
+- keepTurns：1
 - gewu.log：已挂载 / 挂载失败 / 没有文件
 - 已摘统计：<stats.json 里的数字>
 - 异常：无 / <具体报错>
@@ -210,7 +231,7 @@ gewu 安装结果
 | `Cannot use import statement outside a module` | 插件目录缺 `package.json` 或没写 `"type":"module"` | 补上，再重启 |
 | 模型报 400 / invalid thinking / signature | 个别 provider 不接受无签名历史 | 把 `enabled: false` 加上，重启，如实汇报 |
 | 第三方中转偶发「签名/历史不一致」 | 有些网关靠回放思考文本恢复签名 | 在 `config` 里加 `skipProviders: [provider名]`（`gewu.log` 里有 `[gewu] provider=...`），重启 |
-| 长任务开始"忘了为什么这么做" | 摘得太狠 | `keepLast` 改 5，重启 |
+| 长任务开始"忘了为什么这么做" | 摘得太狠 | `keepTurns` 改 3 或 5，重启（不是 `keepLast`） |
 | QQ 或其他插件异常 | 极小概率事件，需定位 | 先 `enabled: false` 确认是否本插件导致，再汇报 |
 
 **排查时不要做的事：**
